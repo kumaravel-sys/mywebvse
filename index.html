@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VSE Stock Trainer — TradingView 3s</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#111;--muted:#475569;--accent:#0f1724}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:0;background:var(--bg);color:var(--text)}
+header{background:var(--accent);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px}
+.container{padding:20px;max-width:1200px;margin:20px auto;background:var(--card);border-radius:10px;box-shadow:0 6px 20px rgba(10,20,40,0.06)}
+input,button,select{padding:10px;border-radius:6px;border:1px solid #cbd5e1;font-size:14px}
+button{cursor:pointer;background:var(--accent);color:#fff;border:none}
+.hidden{display:none}
+.card{padding:12px;border-radius:8px;background:var(--card);box-shadow:0 4px 10px rgba(15,23,42,0.04);margin-bottom:12px}
+.small{font-size:13px;color:var(--muted)}
+.danger{color:#dc2626}
+.search-suggestions{background:var(--card);border:1px solid #e2e8f0;margin-top:6px;max-height:260px;overflow:auto;border-radius:6px;position:absolute;z-index:40;width:calc(100% - 24px)}
+.suggest-item{padding:8px;cursor:pointer;border-bottom:1px solid #f1f5f9}
+.suggest-item:hover{background:#f3f7fb}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #f1f5f9}
+footer{text-align:center;padding:16px;color:var(--muted);font-size:13px;margin-top:20px}
+.theme-toggle{background:#334155;border:none;color:white;padding:8px 10px;border-radius:6px;cursor:pointer}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:var(--card);padding:16px;border-radius:8px;width:95%;max-width:900px;max-height:85vh;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>VSE Stock Trainer</h1>
+<div><button id="themeBtn" class="theme-toggle">Toggle Theme</button></div>
+</header>
+<main class="container">
+
+<!-- Common Password -->
+<section id="commonView" class="card">
+<h2>Enter Common Password</h2>
+<input id="commonInput" type="password" placeholder="Enter common password" style="width:100%;margin-bottom:8px">
+<div style="margin-top:8px">
+<button id="commonBtn">Continue</button>
+<span id="commonErr" class="small danger" style="margin-left:12px"></span>
+</div>
+<p class="small" style="margin-top:10px">Demo password: <b>vse2k25</b></p>
+</section>
+
+<!-- Auth -->
+<section id="authView" class="card hidden">
+<h2>Login / Register</h2>
+<input id="nameInput" placeholder="Full name" style="width:100%;margin-bottom:8px">
+<input id="emailInput" placeholder="Email" style="width:100%;margin-bottom:8px">
+<input id="passInput" type="password" placeholder="Password" style="width:100%;margin-bottom:8px">
+<div style="display:flex;gap:8px">
+<button id="authBtn">Login / Register</button>
+<button id="adminQuick" style="background:#065f46">Fill Admin</button>
+</div>
+<p id="authMsg" class="small" style="margin-top:8px"></p>
+</section>
+
+<!-- Dashboard -->
+<section id="dashView" class="hidden">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div>
+<h2>Dashboard</h2>
+<div class="small">User: <b id="labelName"></b> — <span id="labelEmail"></span></div>
+</div>
+<div><button id="btnLogout" style="background:#ef4444">Logout</button></div>
+</div>
+
+<div class="card" style="position:relative">
+<input id="searchBox" placeholder="Search company (TATA, RELIANCE, etc)" style="width:100%;padding:10px">
+<div id="suggestBox" class="search-suggestions hidden"></div>
+</div>
+
+<div class="row" style="margin-top:12px;display:flex;gap:12px">
+<div style="flex:1">
+<div id="chartCard" class="card hidden">
+<h3 id="chartTitle">Select a company</h3>
+<div id="tvChart" style="height:420px;"></div>
+<div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+<div class="small">Qty: <input id="qty" type="number" min="1" value="1" style="width:80px"></div>
+<button id="buyBtn">Buy</button>
+<button id="sellBtn" style="background:#ef4444">Sell</button>
+</div>
+</div>
+
+<div class="card" style="margin-top:12px">
+<h3>Portfolio</h3>
+<div class="small">Balance: <b id="balanceDisplay">₹0</b></div>
+<table id="holdingsTable"><thead><tr><th>Symbol</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th>Action</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="card" style="margin-top:12px">
+<h3>Transactions</h3>
+<table id="txTable"><thead><tr><th>Date</th><th>Type</th><th>Symbol</th><th>Qty</th><th>Price</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+
+<div style="width:380px">
+<div id="adminPanel" class="card hidden">
+<h3>Admin — Leaderboard</h3>
+<table id="adminTable"><thead><tr><th>#</th><th>Email</th><th>Balance</th><th>Holdings</th><th>Total</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer>VSE Stock Trainer — TradingView + Firebase Demo</footer>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+// Firebase config
+const firebaseConfig = {
+apiKey: "AIzaSyDr_yQFo5DGNIBpAfOezVYyMd-wtiDwN9c",
+authDomain: "myweb-cd0a2.firebaseapp.com",
+projectId: "myweb-cd0a2",
+storageBucket: "myweb-cd0a2.firebasestorage.app",
+messagingSenderId: "896802835911",
+appId: "1:896802835911:web:4eca4c7c6fb7e516fb5de2"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Constants
+const COMMON_PASS = "vse2k25";
+const ADMIN_EMAIL = "admin6@vse.com";
+const ADMIN_PASS = "adminvse2k25";
+const TV_CONTAINER_ID = "tvChart";
+let tvWidget = null;
+
+// DOM
+const commonView=document.getElementById('commonView');
+const commonBtn=document.getElementById('commonBtn');
+const commonInput=document.getElementById('commonInput');
+const commonErr=document.getElementById('commonErr');
+const authView=document.getElementById('authView');
+const nameInput=document.getElementById('nameInput');
+const emailInput=document.getElementById('emailInput');
+const passInput=document.getElementById('passInput');
+const authBtn=document.getElementById('authBtn');
+const adminQuick=document.getElementById('adminQuick');
+const authMsg=document.getElementById('authMsg');
+const dashView=document.getElementById('dashView');
+const labelName=document.getElementById('labelName');
+const labelEmail=document.getElementById('labelEmail');
+const btnLogout=document.getElementById('btnLogout');
+const searchBox=document.getElementById('searchBox');
+const suggestBox=document.getElementById('suggestBox');
+const chartCard=document.getElementById('chartCard');
+const chartTitle=document.getElementById('chartTitle');
+const qtyInput=document.getElementById('qty');
+const buyBtn=document.getElementById('buyBtn');
+const sellBtn=document.getElementById('sellBtn');
+const balanceDisplay=document.getElementById('balanceDisplay');
+const holdingsTbody=document.querySelector('#holdingsTable tbody');
+const txTbody=document.querySelector('#txTable tbody');
+const adminPanel=document.getElementById('adminPanel');
+const adminTbody=document.querySelector('#adminTable tbody');
+const themeBtn=document.getElementById('themeBtn');
+
+themeBtn.addEventListener('click',()=>document.body.classList.toggle('dark'));
+
+// ---------- Common password ----------
+commonBtn.addEventListener('click',()=>{
+if(commonInput.value.trim()===COMMON_PASS){ commonView.classList.add('hidden'); authView.classList.remove('hidden'); commonErr.textContent=""; }
+else commonErr.textContent="Wrong password";
+});
+
+// Admin quick fill
+adminQuick.addEventListener('click',()=>{ nameInput.value="Admin"; emailInput.value=ADMIN_EMAIL; passInput.value=ADMIN_PASS; });
+
+// Auth
+authBtn.addEventListener('click', async ()=>{
+const name=nameInput.value.trim();
+const email=emailInput.value.trim();
+const pwd=passInput.value.trim();
+if(!name||!email||!pwd){ authMsg.textContent="Fill all fields"; return; }
+authMsg.textContent="Working...";
+try{ await signInWithEmailAndPassword(auth,email,pwd); authMsg.textContent=""; }
+catch(err){
+try{ await createUserWithEmailAndPassword(auth,email,pwd);
+await setDoc(doc(db,"users",email),{name,email,password:pwd});
+await setDoc(doc(db,"portfolios",email),{balance:100000,stocks:{},transactions:[]});
+authMsg.textContent=""; } catch(e){ authMsg.textContent="Error: "+e.message; }
+}
+});
+
+// Auth state
+let currentEmail="", displayName="", balance=100000, holdings={}, transactions=[];
+onAuthStateChanged(auth,async (u)=>{
+if(u){ currentEmail=u.email; authView.classList.add('hidden'); dashView.classList.remove('hidden');
+await loadUser(); if(currentEmail===ADMIN_EMAIL) adminPanel.classList.remove('hidden'); else adminPanel.classList.add('hidden'); }
+else{ currentEmail=""; dashView.classList.add('hidden'); authView.classList.remove('hidden'); }
+});
+
+btnLogout.addEventListener('click',()=>signOut(auth));
+
+// Load user
+async function loadUser(){
+const uDoc=await getDoc(doc(db,"users",currentEmail));
+displayName=uDoc.exists()?uDoc.data().name:currentEmail;
+labelName.textContent=displayName;
+labelEmail.textContent=currentEmail;
+const pDoc=await getDoc(doc(db,"portfolios",currentEmail));
+if(pDoc.exists()){ const pd=pDoc.data(); balance=pd.balance||100000; holdings=pd.stocks||{}; transactions=pd.transactions||[]; } else { await setDoc(doc(db,"portfolios",currentEmail),{balance:100000,stocks:{},transactions:[]}); balance=100000; holdings={}; transactions=[]; }
+updateUI(); loadAdminPanel();
+}
+
+// Update UI
+function updateUI(){
+balanceDisplay.textContent="₹"+balance.toLocaleString();
+holdingsTbody.innerHTML=""; for(const s in holdings){ const h=holdings[s]; const price=(Math.random()*5000).toFixed(2); const val=(h.qty*price).toFixed(2); holdingsTbody.innerHTML+=`<tr><td>${s}</td><td>${h.qty}</td><td>${h.avg}</td><td>${price}</td><td>${val}</td><td></td></tr>`; }
+txTbody.innerHTML=""; for(const t of transactions) txTbody.innerHTML+=`<tr><td>${t.date}</td><td>${t.type}</td><td>${t.symbol}</td><td>${t.qty}</td><td>${t.price}</td></tr>`;
+}
+
+// Admin leaderboard
+async function loadAdminPanel(){
+if(currentEmail!==ADMIN_EMAIL) return;
+const uSnap=await getDocs(collection(db,"portfolios"));
+adminTbody.innerHTML=""; let i=1;
+uSnap.forEach(d=>{
+const pd=d.data(); let stocksTotal=0;
+for(const k in pd.stocks){ stocksTotal+=pd.stocks[k].qty*pd.stocks[k].avg; }
+const total=(pd.balance||0)+stocksTotal;
+adminTbody.innerHTML+=`<tr><td>${i}</td><td>${d.id}</td><td>${pd.balance||0}</td><td>${stocksTotal.toFixed(2)}</td><td>${total.toFixed(2)}</td></tr>`; i++;
+});
+}
+
+// Buy / Sell
+buyBtn.addEventListener('click',()=>trade('buy'));
+sellBtn.addEventListener('click',()=>trade('sell'));
+function trade(type){
+if(!chartTitle.dataset.symbol) return alert("Select a company");
+let qty=parseInt(qtyInput.value); if(!qty||qty<1) return;
+let price=(Math.random()*5000).toFixed(2);
+if(type==='buy'){ const cost=qty*price; if(cost>balance){ alert("Insufficient balance"); return; } balance-=cost;
+if(holdings[chartTitle.dataset.symbol]){ const h=holdings[chartTitle.dataset.symbol]; h.qty+=qty; h.avg=((h.avg*h.qty)+cost)/(h.qty+qty); holdings[chartTitle.dataset.symbol]=h; } else holdings[chartTitle.dataset.symbol]={qty,avg:price}; }
+else if(type==='sell'){ if(!holdings[chartTitle.dataset.symbol]||holdings[chartTitle.dataset.symbol].qty<qty){ alert("Insufficient qty"); return; } holdings[chartTitle.dataset.symbol].qty-=qty; balance+=qty*price; if(holdings[chartTitle.dataset.symbol].qty===0) delete holdings[chartTitle.dataset.symbol]; }
+transactions.push({date:new Date().toLocaleString(),type,symbol:chartTitle.dataset.symbol,qty,price});
+updateUI();
+setDoc(doc(db,"portfolios",currentEmail),{balance,stocks:holdings,transactions});
+loadAdminPanel();
+}
+
+// Stock search
+const stockList=["TATA","RELIANCE","INFY","HDFCBANK","ICICIBANK","LT","HINDUNILVR","BAJAJFINSV","MARUTI"];
+searchBox.addEventListener('input',()=>{ const val=searchBox.value.trim().toUpperCase(); if(!val){ suggestBox.classList.add('hidden'); return; } suggestBox.innerHTML=""; const filtered=stockList.filter(s=>s.includes(val)); if(filtered.length){ for(const f of filtered){ const div=document.createElement('div'); div.className='suggest-item'; div.textContent=f; div.onclick=()=>selectStock(f); suggestBox.appendChild(div); } suggestBox.classList.remove('hidden'); } else suggestBox.classList.add('hidden'); });
+function selectStock(sym){ chartTitle.textContent=sym; chartTitle.dataset.symbol=sym; chartCard.classList.remove('hidden'); suggestBox.classList.add('hidden'); loadTradingView(sym); }
+
+// TradingView
+function loadTradingView(symbol){
+if(tvWidget) tvWidget.remove();
+tvWidget=new TradingView.widget({
+container_id:TV_CONTAINER_ID,
+autosize:true,
+symbol:"NSE:"+symbol,
+interval:"1",
+timezone:"Asia/Kolkata",
+theme:"light",
+style:"1",
+locale:"en",
+toolbar_bg:"#f1f3f6",
+enable_publishing:false,
+hide_top_toolbar:false,
+save_image:false
+});
+}
+
+// Refresh TradingView every 3s
+setInterval(()=>{ if(chartTitle.dataset.symbol) loadTradingView(chartTitle.dataset.symbol); },3000);
+
+</script>
+
+<!-- TradingView Widget JS -->
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+
+</body>
+</html>
